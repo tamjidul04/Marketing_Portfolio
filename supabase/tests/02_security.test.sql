@@ -266,3 +266,22 @@ set local role anon;
 do $$ begin
   if exists (select 1 from storage.objects) then raise exception 'visitor can list files'; end if;
 end $$;
+
+-- TEST: visitor can read every content table the website uses (a missing grant breaks the site)
+set local role anon;
+select 1 from public.profile, public.site_settings limit 1;
+select 1 from public.stats limit 1;
+select 1 from public.brands limit 1;
+select 1 from public.certifications limit 1;
+select 1 from public.services limit 1;
+select 1 from public.process_steps limit 1;
+select 1 from public.tools limit 1;
+select 1 from public.about_facts limit 1;
+select 1 from public.faqs limit 1;
+select 1 from public.case_studies limit 1;
+select 1 from public.case_study_images limit 1;
+select 1 from public.testimonials limit 1;
+
+-- TEST: visitor cannot read the admins list  EXPECT FAIL
+set local role anon;
+select * from public.admins;

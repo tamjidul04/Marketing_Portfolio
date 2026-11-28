@@ -11,6 +11,14 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 export const migrationsDir = path.join(here, '..', 'migrations');
 
 // minimal stand-ins for what hosted Supabase provides (auth, roles, storage)
+// OLD hosted projects granted the API roles access to everything automatically; NEW ones grant nothing.
+// Migrations must work on both, so the tests run each way.
+const AUTO_GRANTS = `
+  alter default privileges in schema public grant all on tables    to anon, authenticated, service_role;
+  alter default privileges in schema public grant all on functions to anon, authenticated, service_role;
+  alter default privileges in schema public grant all on sequences to anon, authenticated, service_role;
+`;
+
 const SUPABASE_STUBS = `
   create schema auth;
   create table auth.users (id uuid primary key, email text);
@@ -33,15 +41,13 @@ const SUPABASE_STUBS = `
   grant usage on schema public, auth, storage to anon, authenticated, service_role;
   grant execute on all functions in schema auth to anon, authenticated, service_role;
   grant all on all tables in schema storage to anon, authenticated, service_role;
-  alter default privileges in schema public grant all on tables    to anon, authenticated, service_role;
-  alter default privileges in schema public grant all on functions to anon, authenticated, service_role;
-  alter default privileges in schema public grant all on sequences to anon, authenticated, service_role;
 `;
 
 /** Returns { db, applied } — `applied` lists migration file names; throws with the file name if one fails. */
-export async function createDb() {
+export async function createDb({ autoGrants = false } = {}) {
   const db = new PGlite({ extensions: { citext, pgcrypto } });
   await db.exec(SUPABASE_STUBS);
+  if (autoGrants) await db.exec(AUTO_GRANTS);
   const applied = [];
   for (const f of fs.readdirSync(migrationsDir).filter((f) => f.endsWith('.sql')).sort()) {
     try {
